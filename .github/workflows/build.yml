@@ -22,7 +22,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Build (signed APK + AAB if the keystore secret exists, debug APK otherwise)
         env:
@@ -51,14 +51,14 @@ jobs:
           rm -f "$RUNNER_TEMP/release.jks"
 
       # APK: install directly on a phone.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: SweetTuner-apk
           path: dist/*.apk
           if-no-files-found: error
 
       # AAB: the file to upload to Google Play Console (only with signing secrets).
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: SweetTuner-aab-for-google-play
           path: dist/*.aab
