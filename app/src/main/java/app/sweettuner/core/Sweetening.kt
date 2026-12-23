@@ -24,7 +24,7 @@ class Sweetening(
     /** True when this sweetening changes anything for [t]. */
     fun isApplicable(t: Tuning): Boolean = when (kind) {
         SweetKind.NONE -> true
-        SweetKind.PER_STRING -> t.stringCount == 6
+        SweetKind.PER_STRING -> t.stringCount == perString?.size
         SweetKind.JUST_THIRDS, SweetKind.JUST_CHORD -> offsets(t).any { it != 0.0 }
     }
 

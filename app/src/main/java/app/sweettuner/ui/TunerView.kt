@@ -15,11 +15,12 @@ import app.sweettuner.core.TunerReading
 import app.sweettuner.core.Tuning
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.min
 
 /**
  * The whole tuner screen, drawn by hand so the app needs no UI libraries.
- * Top: tuning + sweetening. Centre: big note and string number, cents meter.
+ * Top: tuning + sweetening (+ preset). Centre: big note and string number, needle or strobe.
  * Bottom: detected / target frequency and the six strings (tap to lock one).
  */
 class TunerView(context: Context) : View(context) {
@@ -27,11 +28,17 @@ class TunerView(context: Context) : View(context) {
     var onMenu: () -> Unit = {}
     var onLockChanged: (Int?) -> Unit = {}
     var onMessageTap: () -> Unit = {}
+    var onDisplayModeChanged: (Boolean) -> Unit = {}
+
+    /** Strobe display instead of the needle. Tapping the meter switches between the two. */
+    var strobe = false
+        set(v) { field = v; invalidate() }
 
     private var tuning: Tuning? = null
     private var sweetening: Sweetening? = null
     private var offsets = DoubleArray(6)
     private var a4 = 440
+    private var presetName: String? = null
 
     private var reading: TunerReading? = null
     private var lastReadingAt = 0L
@@ -41,8 +48,8 @@ class TunerView(context: Context) : View(context) {
 
     // ------------------------------------------------------------------ public API
 
-    fun setConfig(t: Tuning, s: Sweetening, a4Hz: Int) {
-        tuning = t; sweetening = s; a4 = a4Hz
+    fun setConfig(t: Tuning, s: Sweetening, a4Hz: Int, preset: String? = null) {
+        tuning = t; sweetening = s; a4 = a4Hz; presetName = preset
         offsets = s.offsets(t)
         if (locked != null && locked!! >= t.stringCount) locked = null
         reading = null
@@ -89,6 +96,13 @@ class TunerView(context: Context) : View(context) {
 
     private val fadeOut = Runnable { invalidate() }
     private val menuRect = RectF()
+    private val headerRect = RectF()
+    private val meterRect = RectF()
+    private val bandRect = RectF()
+
+    // Strobe animation: phase in pattern periods, advanced every frame by the deviation.
+    private var strobePhase = 0.0
+    private var lastFrameNanos = 0L
     private val chipRects = mutableListOf<RectF>()
 
     private fun isIdle() = SystemClock.uptimeMillis() - lastReadingAt > 1500
@@ -119,6 +133,17 @@ class TunerView(context: Context) : View(context) {
             val delta = r.cents - shownCents
             shownCents += delta * 0.35
             if (abs(delta) > 0.05) postInvalidateOnAnimation()
+        }
+        // The strobe pattern drifts continuously while a note sounds, so animate every frame.
+        val now = System.nanoTime()
+        if (strobe && !idle && message == null) {
+            val dt = if (lastFrameNanos == 0L) 0.0 else ((now - lastFrameNanos) / 1e9).coerceAtMost(0.05)
+            strobePhase += strobeRate(shownCents) * dt
+            strobePhase -= floor(strobePhase) // keep it small; the pattern repeats every period
+            lastFrameNanos = now
+            postInvalidateOnAnimation()
+        } else {
+            lastFrameNanos = 0L
         }
         if (!idle) { // repaint later so the display dims when the note stops
             removeCallbacks(fadeOut)
@@ -155,7 +180,9 @@ class TunerView(context: Context) : View(context) {
 
         // ---- cents meter
         val meterY = top + (bottom - top) * 0.62f
-        drawMeter(canvas, left + dp(8f), right - dp(8f), meterY, if (idle) null else shownCents)
+        meterRect.set(left, meterY - dp(64f), right, meterY + dp(48f))
+        if (strobe) drawStrobe(canvas, left + dp(8f), right - dp(8f), meterY, if (idle) null else shownCents)
+        else drawMeter(canvas, left + dp(8f), right - dp(8f), meterY, if (idle) null else shownCents)
 
         // ---- frequency block
         val freqY = meterY + dp(82f)
@@ -191,11 +218,19 @@ class TunerView(context: Context) : View(context) {
         text.typeface = sansMedium; text.textSize = sp(12.5f); text.color = accent; text.letterSpacing = 0.12f
         c.drawText(ellipsize("SWEETENING · ${s.shortName.uppercase(Locale.US)}", maxW), left, top + sp(40f), text)
 
+        var y = top + sp(58f)
+        presetName?.let {
+            text.typeface = sans; text.textSize = sp(12f); text.color = dim; text.letterSpacing = 0.04f
+            c.drawText(ellipsize("PRESET · $it", maxW), left, y, text)
+            y += sp(17f)
+        }
         if (!s.isApplicable(t)) {
             text.typeface = sans; text.textSize = sp(12f); text.color = dim; text.letterSpacing = 0f
-            c.drawText(ellipsize("no effect on this tuning", maxW), left, top + sp(58f), text)
+            c.drawText(ellipsize("no effect on this tuning", maxW), left, y, text)
+            y += sp(17f)
         }
         text.letterSpacing = 0f
+        headerRect.set(left - dp(12f), top - dp(12f), mx - dp(18f), y)
     }
 
     private fun drawNote(c: Canvas, t: Tuning, idx: Int, cx: Float, cy: Float, size: Float, color: Int) {
@@ -261,6 +296,54 @@ class TunerView(context: Context) : View(context) {
             drawCentred(
                 c, "${Music.formatCents(cents)} ¢", cx, y - dp(44f), sp(18f), col, mono, half * 2,
             )
+        }
+    }
+
+    /**
+     * Cents → pattern periods per second. Sharp moves right, flat moves left, in tune stands still.
+     * Capped so the finest band never moves more than half its period per frame (no wagon-wheel effect).
+     */
+    private fun strobeRate(cents: Double) = (cents / 2.0).coerceIn(-6.0, 6.0)
+
+    private fun drawStrobe(c: Canvas, x0: Float, x1: Float, y: Float, cents: Double?) {
+        val cx = (x0 + x1) / 2f
+        val rowH = dp(16f)
+        val gap = dp(4f)
+        val bandTop = y - (3 * rowH + 2 * gap) / 2f
+        val bandBottom = bandTop + 3 * rowH + 2 * gap
+        val period = dp(48f)
+        val col = if (cents == null) faint else colorFor(cents)
+
+        bandRect.set(x0, bandTop, x1, bandBottom)
+        c.save()
+        c.clipRect(x0, bandTop, x1, bandBottom)
+        // Three bands like a mechanical strobe: each finer band shows the next harmonic.
+        for (row in 0..2) {
+            val p = period / (1 shl row)
+            val shift = ((strobePhase * period) % p).toFloat()
+            val ry = bandTop + row * (rowH + gap)
+            fill.color = (col and 0x00FFFFFF) or ((0xFF - row * 0x30) shl 24)
+            var x = x0 - p + shift
+            while (x < x1) {
+                c.drawRect(x, ry, x + p / 2f, ry + rowH, fill)
+                x += p
+            }
+        }
+        c.restore()
+        stroke.color = faint; stroke.strokeWidth = dp(1.5f)
+        c.drawRoundRect(x0 - dp(3f), bandTop - dp(3f), x1 + dp(3f), bandBottom + dp(3f), dp(6f), dp(6f), stroke)
+
+        text.typeface = mono; text.textSize = sp(11f); text.color = dim; text.letterSpacing = 0f
+        text.textAlign = Paint.Align.LEFT
+        c.drawText("◀ flat", x0, y + dp(40f), text)
+        text.textAlign = Paint.Align.RIGHT
+        c.drawText("sharp ▶", x1, y + dp(40f), text)
+        text.textAlign = Paint.Align.CENTER
+        c.drawText("strobe", cx, y + dp(40f), text)
+        text.textAlign = Paint.Align.LEFT
+
+        if (cents != null) {
+            drawCentred(c, "${Music.formatCents(cents)} ¢", cx, y - dp(44f), sp(18f), col, mono, x1 - x0)
         }
     }
 
@@ -330,8 +413,13 @@ class TunerView(context: Context) : View(context) {
         if (event.actionMasked != MotionEvent.ACTION_UP) return super.onTouchEvent(event)
         val x = event.x
         val y = event.y
-        if (menuRect.contains(x, y)) {
+        if (menuRect.contains(x, y) || headerRect.contains(x, y)) {
             performClick(); onMenu(); return true
+        }
+        if (message == null && meterRect.contains(x, y)) {
+            strobe = !strobe
+            onDisplayModeChanged(strobe)
+            return true
         }
         chipRects.forEachIndexed { i, rect ->
             if (rect.contains(x, y)) {

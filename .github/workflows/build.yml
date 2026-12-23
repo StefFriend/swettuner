@@ -2,23 +2,88 @@ name: Build APK
 
 on:
   push:
+    branches: ['**']
   workflow_dispatch:
+  # Publishing a release on GitHub builds the signed APK and attaches it to that release.
+  release:
+    types: [published]
+
+permissions:
+  contents: write # needed to attach files to a release
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Build debug APK
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Build (signed APK + AAB if the keystore secret exists, debug APK otherwise)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
-      - uses: actions/upload-artifact@v4
+          mkdir -p dist
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then NAME="SweetTuner-${GITHUB_REF_NAME}"; else NAME="SweetTuner-${GITHUB_RUN_NUMBER}"; fi
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            export KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+            ./gradlew assembleRelease bundleRelease --stacktrace
+            mv app/build/outputs/apk/release/app-release.apk "dist/${NAME}.apk"
+            mv app/build/outputs/bundle/release/app-release.aab "dist/${NAME}.aab"
+          else
+            if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+              echo "::error::A release needs the signing secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD and KEY_ALIAS."
+              exit 1
+            fi
+            echo "::warning::KEYSTORE_BASE64 secret not set - building a debug APK instead."
+            ./gradlew assembleDebug --stacktrace
+            mv app/build/outputs/apk/debug/app-debug.apk "dist/${NAME}-debug.apk"
+          fi
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      # APK: install directly on a phone.
+      - uses: actions/upload-artifact@v6
         with:
-          name: SweetTuner-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: SweetTuner-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+      # AAB: the file to upload to Google Play Console (only with signing secrets).
+      - uses: actions/upload-artifact@v6
+        with:
+          name: SweetTuner-aab-for-google-play
+          path: dist/*.aab
+          if-no-files-found: ignore
+
+      - name: Attach the APK to the GitHub release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum *.apk > SHA256SUMS.txt
+          gh release upload "$GITHUB_REF_NAME" ./*.apk SHA256SUMS.txt --clobber
+
+          # Add the checksum and the signing certificate fingerprint to the release notes,
+          # so anyone can check that the APK is genuine.
+          SUM=$(cut -d' ' -f1 SHA256SUMS.txt)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          CERT=$("$BT/apksigner" verify --print-certs ./*.apk 2>/dev/null | grep -m1 'SHA-256 digest' | sed 's/.*digest: //' || true)
+          gh release view "$GITHUB_REF_NAME" --json body -q .body > notes.md
+          if ! grep -q "Verify the download" notes.md; then
+            {
+              printf '\n\n---\n**Verify the download**\n\n- APK SHA-256: `%s`\n' "$SUM"
+              if [ -n "$CERT" ]; then printf -- '- Signing certificate SHA-256: `%s`\n' "$CERT"; fi
+            } >> notes.md
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+          fi
