@@ -9,16 +9,45 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
+
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build debug APK
+
+      - name: Build (signed APK + AAB if the keystore secret exists, debug APK otherwise)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          mkdir -p dist
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            export KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+            ./gradlew assembleRelease bundleRelease --stacktrace
+            mv app/build/outputs/apk/release/app-release.apk "dist/SweetTuner-${GITHUB_RUN_NUMBER}.apk"
+            mv app/build/outputs/bundle/release/app-release.aab "dist/SweetTuner-${GITHUB_RUN_NUMBER}.aab"
+          else
+            echo "::warning::KEYSTORE_BASE64 secret not set - building a debug APK instead."
+            ./gradlew assembleDebug --stacktrace
+            mv app/build/outputs/apk/debug/app-debug.apk "dist/SweetTuner-${GITHUB_RUN_NUMBER}-debug.apk"
+          fi
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      # APK: install directly on a phone.
       - uses: actions/upload-artifact@v4
         with:
-          name: SweetTuner-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: SweetTuner-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+      # AAB: the file to upload to Google Play Console (only with signing secrets).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SweetTuner-aab-for-google-play
+          path: dist/*.aab
+          if-no-files-found: ignore

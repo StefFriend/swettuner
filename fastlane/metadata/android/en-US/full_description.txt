@@ -1,0 +1,31 @@
+Sweet Tuner is a clean, accurate guitar tuner that goes one step beyond equal temperament: it can tune your guitar to a sweetened target, so the chords you actually play sound smoother.
+
+WHAT IS A SWEETENED TUNING?
+Guitars are fretted for equal temperament, where every semitone is exactly 100 cents. It works in every key, but its intervals are not acoustically pure: major thirds are about 14 cents wide and fifths about 2 cents narrow. Pressing strings against the frets also pulls notes sharp, by a different amount on each string. A sweetened tuning sets each open string a few cents away from equal temperament to compensate.
+
+SWEETENING PROFILES
+• Equal Temperament: a standard tuner, for playing with keyboards and backing tracks
+• Buzz Feiten (open strings): published open-string offsets for BFTS-equipped guitars
+• Acoustic Stretch: graded flat offsets that compensate for fretting and capo sharpness
+• Just Thirds: only the string that plays the third, the classic B-string trick
+• Just Open Chord: every string on a pure interval above the open chord's root
+• Just Open Chord ½: a gentler compromise for everyday playing
+
+TUNINGS
+Standard, E♭ Standard, D Standard, Drop D, Double Drop D, Drop C, Open D, Open D minor, Open E, Open G, Open G minor, Open A, Open C, DADGAD and CGDGCD. Chord-aware profiles adapt automatically to the tuning you choose.
+
+DESIGNED TO BE READ AT A GLANCE
+• Big note name with the string number underneath
+• Cents meter with a ±2 cent in-tune zone
+• Detected and target frequency, with the sweetening offset of each string
+• Automatic string detection, or tap a string to lock it
+• Adjustable reference pitch (A4 = 415–466 Hz)
+
+LEARN AS YOU TUNE
+Every tuning and every sweetening comes with an explanation, step-by-step instructions to get there from standard tuning, and a relative tuning guide by ear.
+
+PRIVATE BY DESIGN
+Audio is analysed on your device in real time and never recorded or transmitted. No internet access, no ads, no analytics, no accounts. The only permission is the microphone.
+
+OPEN SOURCE
+Sweet Tuner is free and open source under the MIT License.

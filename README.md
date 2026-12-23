@@ -30,6 +30,10 @@ It supports standard, drop, open and modal tunings, and explains each one and ho
   tuning, and relative tuning by ear
 - **Adjustable reference pitch** (A4 = 415–466 Hz)
 - No ads, no network access, no tracking; the only permission is the microphone
+  ([privacy policy](PRIVACY.md))
+
+Store listing texts and graphics live in `fastlane/metadata/android/en-US/`, the layout used by
+Google Play tooling and F-Droid.
 
 ## What is a sweetened tuning?
 
@@ -110,7 +114,7 @@ The GitHub workflow reads the keystore from the repository secrets `KEYSTORE_BAS
 (the `.jks` file encoded in Base64), `KEYSTORE_PASSWORD` and `KEY_ALIAS`. Without these secrets
 it builds a debug APK instead. Never commit the keystore itself.
 
-Stack: Android Gradle Plugin 8.9.1, Kotlin 2.1.20, Gradle 8.14.3, compileSdk 35, minSdk 26.
+Stack: Android Gradle Plugin 8.9.1, Kotlin 2.1.20, Gradle 8.14.3, compileSdk 36, targetSdk 36, minSdk 26.
 The app uses only the Android framework and the Kotlin standard library, with no third-party
 dependencies.
 
