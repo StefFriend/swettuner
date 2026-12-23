@@ -27,5 +27,12 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".PresetEditorActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:parentActivityName=".MenuActivity" />
     </application>
 </manifest>

@@ -6,6 +6,7 @@
 ![Language](https://img.shields.io/badge/Kotlin-2.1-7F52FF)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
+[![Release](https://img.shields.io/github/v/release/StefFriend/swettuner)](https://github.com/StefFriend/swettuner/releases/latest)
 
 Sweet Tuner listens through the phone's microphone and shows, in one glance, the note, the string
 and how far off you are, measured against a **sweetened** target rather than plain equal temperament.
@@ -20,12 +21,14 @@ It supports standard, drop, open and modal tunings, and explains each one and ho
 ## Features
 
 - **Microphone input only**: no cable or clip-on needed
-- **Minimal screen**: big note name, small string number, cents meter
-  - top: current tuning and sweetening type
+- **Minimal screen**: big note name, small string number, needle or **strobe** display
+  - top: current tuning, sweetening type and preset
   - bottom: detected frequency, target frequency and the string's sweetening offset
 - **Automatic string detection**, or tap a string at the bottom of the screen to lock it
 - **15 tunings**: standard, drop, open and modal
 - **6 sweetening profiles**, including chord-aware just intonation for open tunings
+- **10 starter presets** for common setups, plus **your own presets** with custom notes for each
+  string and custom per-string offsets in cents
 - **Built-in guide** for every tuning and sweetening: what it is, how to get there from standard
   tuning, and relative tuning by ear
 - **Adjustable reference pitch** (A4 = 415–466 Hz)
@@ -75,23 +78,75 @@ The chord-aware profiles adapt to the selected tuning. In Open G, for example, J
 `+2.0 0 +2.0 0 −13.7 +2.0`, and in DADGAD it gives `0 +2.0 0 −2.0 +2.0 0`. The menu shows the exact
 offsets and target frequencies for the current tuning.
 
+## Presets
+
+A preset stores a tuning, a sweetening and the reference pitch. Tap one in the menu to use it; the
+tuner screen shows its name under the sweetening.
+
+| Starter preset | Tuning | Sweetening | A4 |
+|---|---|---|---|
+| Electric · Buzz Feiten | Standard | Buzz Feiten | 440 |
+| Electric · High gain | Standard | Just Thirds | 440 |
+| Acoustic · Capo-friendly | Standard | Acoustic Stretch | 440 |
+| Studio · Equal temperament | Standard | Equal Temperament | 440 |
+| Drop D · Buzz Feiten | Drop D | Buzz Feiten | 440 |
+| Half step down · Buzz Feiten | E♭ Standard | Buzz Feiten | 440 |
+| Slide · Open G (pure) | Open G | Just Open Chord | 440 |
+| Slide · Open D (pure) | Open D | Just Open Chord | 440 |
+| Celtic · DADGAD | DADGAD | Just Open Chord ½ | 440 |
+| Orchestra · A4 = 442 Hz | Standard | Equal Temperament | 442 |
+
+**Custom presets** are created with *New preset from current settings*, or with *Copy & edit* on a
+starter. In the editor you can:
+
+- pick any built-in tuning, or set **custom notes** string by string, with an optional open-chord root
+  so Just Thirds and Just Open Chord work on your tuning;
+- pick any built-in sweetening, or enter **custom offsets** in cents for each string (±50 ¢, 0.1 ¢
+  resolution); they start from the sweetening you had selected, ready to tweak;
+- set the reference pitch.
+
+A practical way to build your own sweetening: tune the guitar by ear until your reference chords
+sound right, read each string's deviation with Equal Temperament, and enter those values.
+
+## Needle or strobe
+
+The meter has two displays; tap it on the tuner screen to switch, or choose in the menu under
+*Display*.
+
+- **Needle**: a cents scale from −50 to +50 with a ±2 cent in-tune zone.
+- **Strobe**: three bands drift right when the string is sharp and left when it is flat, faster the
+  further off you are, and stand still when it is in tune. The finer bands show the upper
+  harmonics. Small deviations are easier to see as slow drift than as a needle position.
+
 ## Download
 
-Every push to this repository builds an APK with GitHub Actions:
+**Latest version: [GitHub Releases](https://github.com/StefFriend/swettuner/releases/latest).**
+Download `SweetTuner-vX.Y.Z.apk` and install it (you will need to allow installs from unknown
+sources). Every release lists the APK's SHA-256 checksum and the signing certificate fingerprint.
 
-1. Open the **Actions** tab and select the latest successful **Build APK** run.
-2. Download the **SweetTuner-apk** artifact and unzip it.
-3. Install the APK on your phone (you will need to allow installs from unknown sources).
+Development builds from every push are available in the **Actions** tab, as the **SweetTuner-apk**
+artifact of the latest successful **Build APK** run.
 
-Builds are signed with the project's release key, so newer versions install over older ones.
+All builds are signed with the project's release key, so newer versions install over older ones.
+
+### Publishing a release (maintainers)
+
+1. On GitHub, open **Releases → Draft a new release**.
+2. Create a new tag such as `v1.1.0` on `main`, write the release notes and press **Publish release**.
+3. The **Build APK** workflow builds the signed APK with version name `1.1.0`, attaches
+   `SweetTuner-v1.1.0.apk` and `SHA256SUMS.txt` to the release, and appends the checksum and the
+   signing certificate fingerprint to the notes. The `.aab` for Google Play is in the run's artifacts.
+
+A release fails on purpose if the signing secrets are missing, so an unsigned or debug APK is never
+published.
 
 ## Build from source
 
 Requirements: Android Studio (Ladybug or newer) or JDK 17 plus the Android SDK.
 
 ```bash
-git clone https://github.com/<your-username>/SweetTuner.git
-cd SweetTuner
+git clone https://github.com/StefFriend/swettuner.git
+cd swettuner
 ./gradlew assembleDebug
 # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -143,13 +198,15 @@ app/src/main/java/app/sweettuner/
 │   ├── Music.kt          Note names, MIDI ↔ frequency, cents
 │   ├── Tunings.kt        Tuning data, descriptions, auto-generated tuning guides
 │   ├── Sweetening.kt     Sweetening profiles and per-tuning offset computation
+│   ├── Presets.kt        Starter presets, custom tunings/offsets, preset storage format
 │   └── PitchDetector.kt  YIN detector, string matcher, smoother
 ├── audio/AudioEngine.kt  Microphone capture and the analysis thread
-├── ui/TunerView.kt       The tuner screen, drawn on a Canvas
+├── ui/TunerView.kt       The tuner screen with needle and strobe displays, drawn on a Canvas
 ├── ui/Insets.kt          Edge-to-edge system bar padding
 ├── MainActivity.kt       Tuner screen and microphone permission
-├── MenuActivity.kt       Tuning, sweetening and reference pitch selection with explanations
-└── Prefs.kt              Saved settings
+├── MenuActivity.kt       Presets, tuning, sweetening, reference pitch and display, with explanations
+├── PresetEditorActivity.kt  Custom preset editor
+└── Prefs.kt              Saved settings and presets
 ```
 
 ## Adding a tuning or a sweetening
@@ -159,14 +216,14 @@ app/src/main/java/app/sweettuner/
   sweetenings work. The step-by-step guides are generated automatically.
 - **Sweetening**: add an entry to `Sweetenings.all` in `core/Sweetening.kt`, either as fixed
   per-string offsets (`SweetKind.PER_STRING`) or as a rule computed from the tuning.
+- **Starter preset**: add an entry to `Presets.starters` in `core/Presets.kt`.
 
 Contributions are welcome: open an issue or a pull request.
 
 ## Roadmap
 
-- Custom sweetening with user-defined per-string offsets
+- Capture custom offsets directly from a guitar tuned by ear
 - 7-string, 12-string, bass and baritone support
-- Optional strobe-style display
 
 ## License
 

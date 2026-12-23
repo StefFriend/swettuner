@@ -10,6 +10,9 @@ plugins {
 val releaseKeystore: String? = System.getenv("KEYSTORE_PATH")
 // GitHub Actions run number → every CI build has a higher versionCode, so updates install cleanly.
 val buildNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+// A GitHub release tagged v1.2.0 builds version "1.2.0"; any other build is a numbered dev build.
+val releaseTag: String? = System.getenv("GITHUB_REF_NAME")?.takeIf { System.getenv("GITHUB_REF_TYPE") == "tag" }
+val appVersion: String = releaseTag?.removePrefix("v") ?: "1.1-dev.$buildNumber"
 
 android {
     namespace = "app.sweettuner"
@@ -21,7 +24,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
+        versionName = appVersion
     }
 
     signingConfigs {

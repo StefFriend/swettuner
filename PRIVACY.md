@@ -1,6 +1,6 @@
 # Privacy Policy — Sweet Tuner
 
-_Last updated: 1 November 2026_
+_Last updated: 23 December 2026_
 
 Sweet Tuner is a guitar tuner for Android developed by Stefano Antonio Amico
 ("the developer"). This policy explains what the app does with your information.
@@ -23,8 +23,9 @@ Sweet Tuner → Permissions. The app cannot tune without it.
 
 ## Settings stored on your device
 
-The app saves your chosen tuning, sweetening and reference pitch (A4) in the app's
-private storage on your device, so they are remembered the next time you open it.
+The app saves your chosen tuning, sweetening, reference pitch (A4), display mode and the
+presets you create in the app's private storage on your device, so they are remembered the
+next time you open it.
 The app never sends this information anywhere, excludes it from Android cloud backup, and it is deleted when you uninstall the app.
 
 ## Network, analytics and advertising

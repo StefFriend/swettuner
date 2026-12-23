@@ -14,9 +14,12 @@ SWEETENING PROFILES
 TUNINGS
 Standard, E♭ Standard, D Standard, Drop D, Double Drop D, Drop C, Open D, Open D minor, Open E, Open G, Open G minor, Open A, Open C, DADGAD and CGDGCD. Chord-aware profiles adapt automatically to the tuning you choose.
 
+PRESETS
+Ten starter presets for common setups (electric, high gain, acoustic with capo, Drop D, slide in Open G and Open D, DADGAD, A = 442 Hz and more), and your own presets with custom notes for each string and your own per-string offsets in cents.
+
 DESIGNED TO BE READ AT A GLANCE
 • Big note name with the string number underneath
-• Cents meter with a ±2 cent in-tune zone
+• Needle display with a ±2 cent in-tune zone, or a strobe display that stands still when the string is in tune
 • Detected and target frequency, with the sweetening offset of each string
 • Automatic string detection, or tap a string to lock it
 • Adjustable reference pitch (A4 = 415–466 Hz)

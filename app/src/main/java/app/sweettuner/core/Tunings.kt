@@ -4,6 +4,7 @@ enum class TuningFamily(val title: String) {
     STANDARD("Standard & Drop"),
     OPEN("Open (chord) tunings"),
     MODAL("Modal & suspended"),
+    CUSTOM("Custom"),
 }
 
 /**

@@ -41,6 +41,7 @@ class MainActivity : Activity() {
         tuner.onMenu = { startActivity(Intent(this, MenuActivity::class.java)) }
         tuner.onLockChanged = { smoother.reset() }
         tuner.onMessageTap = { onPermissionMessageTapped() }
+        tuner.onDisplayModeChanged = { prefs.strobe = it }
         setContentView(tuner)
 
         engine = AudioEngine(this, ::onPitch)
@@ -48,11 +49,13 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        tuning = prefs.tuning
-        sweetening = prefs.sweetening
-        a4 = prefs.a4
+        val setup = prefs.current
+        tuning = setup.tuning()
+        sweetening = setup.sweetening()
+        a4 = setup.a4
         offsets = sweetening.offsets(tuning)
-        tuner.setConfig(tuning, sweetening, a4)
+        tuner.setConfig(tuning, sweetening, a4, prefs.activePreset()?.name)
+        tuner.strobe = prefs.strobe
         smoother.reset()
         startIfAllowed()
     }
