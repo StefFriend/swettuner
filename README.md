@@ -121,24 +121,27 @@ The meter has two displays; tap it on the tuner screen to switch, or choose in t
 ## Download
 
 **Latest version: [GitHub Releases](https://github.com/StefFriend/swettuner/releases/latest).**
-Download `SweetTuner-vX.Y.Z.apk` and install it (you will need to allow installs from unknown
-sources). Every release lists the APK's SHA-256 checksum and the signing certificate fingerprint.
+Download the `.apk` file and install it (you will need to allow installs from unknown sources).
+Every release lists the APK's SHA-256 checksum.
 
 Development builds from every push are available in the **Actions** tab, as the **SweetTuner-apk**
 artifact of the latest successful **Build APK** run.
 
-All builds are signed with the project's release key, so newer versions install over older ones.
+Builds signed with the project's release key install over older ones. Builds whose file name ends
+in `-debug` are signed with a temporary key that changes every time: uninstall the previous version
+before installing one (saved presets are lost).
 
 ### Publishing a release (maintainers)
 
 1. On GitHub, open **Releases → Draft a new release**.
 2. Create a new tag such as `v1.1.0` on `main`, write the release notes and press **Publish release**.
-3. The **Build APK** workflow builds the signed APK with version name `1.1.0`, attaches
-   `SweetTuner-v1.1.0.apk` and `SHA256SUMS.txt` to the release, and appends the checksum and the
-   signing certificate fingerprint to the notes. The `.aab` for Google Play is in the run's artifacts.
+3. The **Build APK** workflow builds the APK with version name `1.1.0`, attaches it to the release
+   with `SHA256SUMS.txt`, and appends the checksum to the notes.
 
-A release fails on purpose if the signing secrets are missing, so an unsigned or debug APK is never
-published.
+With the signing secrets set (see *Release signing*), the APK is `SweetTuner-v1.1.0.apk`, signed
+with the project's key; the notes also list the signing certificate fingerprint, and the `.aab` for
+Google Play is in the run's artifacts. Without them, the release gets `SweetTuner-v1.1.0-debug.apk`
+and a note telling users to uninstall the previous version first.
 
 ## Build from source
 
@@ -167,7 +170,8 @@ environment variables are set, and with the debug key otherwise:
 
 The GitHub workflow reads the keystore from the repository secrets `KEYSTORE_BASE64`
 (the `.jks` file encoded in Base64), `KEYSTORE_PASSWORD` and `KEY_ALIAS`. Without these secrets
-it builds a debug APK instead. Never commit the keystore itself.
+it builds a debug-signed APK instead. Never commit the keystore itself. Google Play accepts only
+bundles signed with a real key, so the secrets are required before publishing there.
 
 Stack: Android Gradle Plugin 8.9.1, Kotlin 2.1.20, Gradle 8.14.3, compileSdk 36, targetSdk 36, minSdk 26.
 The app uses only the Android framework and the Kotlin standard library, with no third-party
